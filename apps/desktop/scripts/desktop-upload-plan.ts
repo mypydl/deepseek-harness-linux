@@ -8,6 +8,7 @@ import { createReadStream } from 'node:fs'
 import { readFile, stat } from 'node:fs/promises'
 import { basename, join, resolve } from 'node:path'
 import { dump, load } from 'js-yaml'
+import type { DesktopAutoUpdateEnvironment } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 import {
   desktopBuildRecordFilename,
   desktopLatestInstallerFilename,
@@ -135,6 +136,16 @@ async function requireArtifact(artifactsRoot: string, filename: string): Promise
     throw new Error(`desktop upload: missing or empty artifact ${path}`)
   }
   return path
+}
+
+/**
+ * Reject a deployment that publishes over SSH instead of the COS bucket.
+ * @param environment - Resolved update deployment.
+ * @returns The deployment narrowed to the deployments the COS transport serves.
+ */
+function cosEnvironment(environment: DesktopAutoUpdateEnvironment): 'test' | 'production' {
+  if (environment === 'selfhosted') throw new Error('desktop upload: a self-hosted deployment publishes with upload-selfhosted.mjs')
+  return environment
 }
 
 function uploadArtifact(
@@ -301,7 +312,7 @@ export async function validateDesktopUploadFiles(targetName: DesktopPackageTarge
   const latestFilename = options.latest ? desktopLatestInstallerFilename(targetName) : ''
   const latestKey = `desktop/${latestFilename}`
   return {
-    environment: update.environment,
+    environment: cosEnvironment(update.environment),
     target: targetName,
     version: buildVersion,
     publicUrl: options.latest ? `${update.origin}/${latestKey}` : update.publicUrl,

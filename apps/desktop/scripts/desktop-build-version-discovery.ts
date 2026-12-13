@@ -99,8 +99,8 @@ async function localVersions(artifactsRoot: string): Promise<string[]> {
  */
 async function remoteVersions(options: DesktopBuildVersionSuggestionOptions): Promise<string[] | undefined> {
   const platform = options.target === 'win-x64' ? 'win32' as const
-    : options.target === 'linux-x64' || options.target === 'linux-arm64' ? 'linux' as const : 'darwin' as const
-  const arch = options.target === 'mac-arm64' || options.target === 'linux-arm64' ? 'arm64' : 'x64'
+    : options.target === 'linux-x64' ? 'linux' as const : 'darwin' as const
+  const arch = options.target === 'mac-arm64' ? 'arm64' : 'x64'
   // An unconfigured destination has nothing to be unique against; an invalid one must not be mistaken for it.
   if (options.environment[DESKTOP_AUTO_UPDATE_ENV] === undefined
     && options.environment.DOWNLOAD_TEST_ORIGIN === undefined) return undefined

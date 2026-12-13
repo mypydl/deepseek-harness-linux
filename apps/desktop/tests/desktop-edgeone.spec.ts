@@ -14,7 +14,7 @@ afterEach(() => vi.restoreAllMocks())
 describe('production EdgeOne configuration', () => {
   it.each([
     [{ DSH_DESKTOP_AUTO_UPDATE_ENV: 'test' }, /production is required/u],
-    [{ DSH_DESKTOP_AUTO_UPDATE_ENV: 'prod' }, /must be "test" or "production"/u],
+    [{ DSH_DESKTOP_AUTO_UPDATE_ENV: 'prod' }, /must be "test", "production", or "selfhosted"/u],
     [{ DOWNLOAD_PROD_EO_ZONE_ID: '' }, /DOWNLOAD_PROD_EO_ZONE_ID/u],
     [{ DOWNLOAD_PROD_EO_ZONE_ID: 'invalid' }, /must name one EO zone/u],
     [{ DOWNLOAD_PROD_COS_SECRET_KEY: '' }, /DOWNLOAD_PROD_COS_SECRET_KEY/u],

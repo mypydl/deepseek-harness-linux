@@ -269,9 +269,13 @@ export function createElectronBuilderConfig(
     linux: {
       executableName: 'deepseek-harness',
       executableArgs: [],
-      icon: fileURLToPath(new URL('../resources/icon-windows.png', import.meta.url)),
+      // Electron copies a single file verbatim; a directory of NxN.png makes every installed size
+      // an indexed hicolor entry instead of one image at a size GNOME does not search.
+      icon: fileURLToPath(new URL('../resources/icons', import.meta.url)),
       category: 'Development',
-      target: ['AppImage'],
+      // The packaged window reports deepseek-ai-dsh-desktop, not productName, as its WM_CLASS.
+      desktop: { entry: { StartupWMClass: 'deepseek-ai-dsh-desktop' } },
+      target: ['AppImage', 'deb', 'tar.gz'],
     },
     nsis: {
       uninstallDisplayName: '${productName}',

@@ -20,7 +20,7 @@ import { valid } from 'semver'
 import { dump } from 'js-yaml'
 import { desktopTargetBuildPaths } from './desktop-build-paths.mjs'
 import { loadDesktopPackageEnvironment } from './desktop-package-environment.mjs'
-import { resolveDesktopAutoUpdateConfig } from './desktop-auto-update-environment.mjs'
+import { resolveDesktopAutoUpdateConfig } from '@deepseek-ai/dsh-desktop-publisher/desktop-auto-update-environment.mjs'
 
 const run = promisify(execFile)
 const TARGETS = {

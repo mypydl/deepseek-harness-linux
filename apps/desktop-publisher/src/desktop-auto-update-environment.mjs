@@ -19,6 +19,7 @@ export function resolveDesktopUpdateChannel(env) {
 const UPDATE_ENVIRONMENTS = {
   test: {
     originEnvName: 'DOWNLOAD_TEST_ORIGIN',
+    prefixEnvName: undefined,
     fixedOrigin: undefined,
     bucketEnvName: 'DOWNLOAD_TEST_COS_BUCKET',
     secretIdEnvName: 'DOWNLOAD_TEST_COS_SECRET_ID',
@@ -26,10 +27,22 @@ const UPDATE_ENVIRONMENTS = {
   },
   production: {
     originEnvName: undefined,
+    prefixEnvName: undefined,
     fixedOrigin: 'https://download.deepseek.com',
     bucketEnvName: 'DOWNLOAD_PROD_COS_BUCKET',
     secretIdEnvName: 'DOWNLOAD_PROD_COS_SECRET_ID',
     secretKeyEnvName: 'DOWNLOAD_PROD_COS_SECRET_KEY',
+  },
+  // A self-hosted deployment publishes to an operator-controlled web server over SSH instead of
+  // Tencent COS: no bucket or credential pair, and binaries and channel metadata share one
+  // directory, so `upload-selfhosted.mjs` pushes that directory to the server.
+  selfhosted: {
+    originEnvName: 'DOWNLOAD_SELFHOST_ORIGIN',
+    prefixEnvName: 'DOWNLOAD_SELFHOST_PREFIX',
+    fixedOrigin: undefined,
+    bucketEnvName: undefined,
+    secretIdEnvName: undefined,
+    secretKeyEnvName: undefined,
   },
 }
 
@@ -58,12 +71,12 @@ export function desktopWebsiteInstallerUrl(target) {
 /**
  * Resolve the update deployment, defaulting local release work to test.
  * @param {NodeJS.ProcessEnv} env - Packaging or upload environment.
- * @returns {'test' | 'production'} Validated deployment name.
+ * @returns {'test' | 'production' | 'selfhosted'} Validated deployment name.
  */
 export function resolveDesktopAutoUpdateEnvironment(env) {
   const value = env[DESKTOP_AUTO_UPDATE_ENV]?.trim() || 'test'
-  if (value !== 'test' && value !== 'production') {
-    throw new Error(`desktop auto-update: ${DESKTOP_AUTO_UPDATE_ENV} must be "test" or "production"`)
+  if (value !== 'test' && value !== 'production' && value !== 'selfhosted') {
+    throw new Error(`desktop auto-update: ${DESKTOP_AUTO_UPDATE_ENV} must be "test", "production", or "selfhosted"`)
   }
   return value
 }
@@ -157,7 +170,7 @@ function httpsOrigin(value, name) {
  * @param {NodeJS.ProcessEnv} env - Packaging or upload environment.
  * @param {NodeJS.Platform} platform - Target Node.js platform.
  * @param {string} arch - Target Node.js architecture.
- * @returns {{ environment: 'test' | 'production', channel: 'nightly' | 'stable' | 'develop', target: 'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64', origin: string, publicUrl: string, keyPrefix: string, binaryKeyPrefix: string }} Resolved updater configuration.
+ * @returns {{ environment: 'test' | 'production' | 'selfhosted', channel: 'nightly' | 'stable' | 'develop', target: 'mac-arm64' | 'mac-x64' | 'win-x64' | 'linux-x64', origin: string, publicUrl: string, keyPrefix: string, binaryKeyPrefix: string }} Resolved updater configuration.
  * @throws {Error} When the test deployment lacks a valid HTTPS origin or a 32-character lowercase hexadecimal release ID.
  */
 export function resolveDesktopAutoUpdateConfig(env, platform, arch) {
@@ -179,16 +192,38 @@ export function resolveDesktopAutoUpdateConfig(env, platform, arch) {
     }
     releasePrefix += `/${releaseId}`
   }
-  const keyPrefix = `${releasePrefix}/feeds/${target}`
+  else if (environment === 'selfhosted') {
+    releasePrefix = selfHostedPrefix(env, deployment.prefixEnvName)
+  }
+  // A self-hosted server serves one directory for every target: the channel metadata filename
+  // already carries the platform, so a per-target feed directory would split an already flat feed.
+  const flat = environment === 'selfhosted'
+  const keyPrefix = flat ? releasePrefix : `${releasePrefix}/feeds/${target}`
   return {
     environment,
     channel,
     target,
     origin,
     keyPrefix,
-    binaryKeyPrefix: `${releasePrefix}/bin/${target}${channel === 'nightly' ? '' : `/${channel}`}`,
+    binaryKeyPrefix: flat ? releasePrefix : `${releasePrefix}/bin/${target}${channel === 'nightly' ? '' : `/${channel}`}`,
     publicUrl: `${origin}/${keyPrefix}/`,
   }
+}
+
+/**
+ * Normalize the directory a self-hosted origin serves the release from.
+ * @param {NodeJS.ProcessEnv} env - Packaging or upload environment.
+ * @param {string | undefined} name - Environment variable holding the directory prefix.
+ * @returns {string} Prefix without leading or trailing slashes, defaulting to `dsh`.
+ */
+function selfHostedPrefix(env, name) {
+  if (name === undefined) throw new Error('desktop auto-update: selected deployment has no prefix')
+  const value = (env[name] ?? '').trim() || 'dsh'
+  if (value.includes('\\')
+    || value.split('/').some(segment => segment === '' || segment === '.' || segment === '..')) {
+    throw new Error(`desktop auto-update: ${name} must be a relative directory path without empty, ".", or ".." segments`)
+  }
+  return value
 }
 
 /**
@@ -203,6 +238,9 @@ export function resolveDesktopUploadConfig(env, platform, arch) {
   const update = resolveDesktopAutoUpdateConfig(env, platform, arch)
   if (update.target === 'linux-x64' && (update.channel !== 'nightly' || update.environment !== 'test')) throw /* plain-error: The packaging CLI reports invalid publication settings and exits. */ new Error(`desktop upload: unsupported target ${update.target} outside the test nightly feed`)
   const deployment = UPDATE_ENVIRONMENTS[update.environment]
+  if (deployment.bucketEnvName === undefined) {
+    throw new Error(`desktop auto-update: the ${update.environment} deployment has no COS bucket; publish it with upload-selfhosted.mjs instead`)
+  }
   return {
     ...update,
     bucket: requiredEnvironmentValue(env, deployment.bucketEnvName),
