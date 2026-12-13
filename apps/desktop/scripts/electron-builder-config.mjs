@@ -265,7 +265,10 @@ export function createElectronBuilderConfig(
       target: ['nsis'],
     },
     // The static AppImage runtime avoids libfuse2. Recheck first launch as a regular user after upgrades.
-    ...(resolvedPlatform === 'linux' ? { toolsets: { appimage: '1.0.3' } } : {}),
+    // The 1.0.3 appimage toolset ships a runtime that aborts with "No suitable fusermount binary
+    // found" on hosts whose fuse package exposes only fusermount3, so the Linux package keeps the
+    // legacy AppImage runtime that the installed packages already use.
+    ...(resolvedPlatform === 'linux' ? { toolsets: { appimage: '0.0.0' } } : {}),
     linux: {
       executableName: 'deepseek-harness',
       executableArgs: [],
