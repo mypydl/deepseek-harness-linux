@@ -11,9 +11,8 @@ while [ -L "$launcher" ]; do
   esac
 done
 resources=$(CDPATH= cd -- "$(dirname -- "$launcher")/../../.." && pwd -P)
-# macOS bundles the executable under Contents/MacOS; Linux keeps it beside resources.
-if [ -x "$resources/../deepseek-harness" ]; then
-  ELECTRON_RUN_AS_NODE=1 exec "$resources/../deepseek-harness" --expose-internals "$resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js" "$@"
-else
-  ELECTRON_RUN_AS_NODE=1 exec "$resources/../MacOS/DeepSeek Harness" --expose-internals "$resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js" "$@"
-fi
+case "$(uname -s)" in
+  Linux) executable="$resources/../deepseek-harness" ;;
+  *) executable="$resources/../MacOS/DeepSeek Harness" ;;
+esac
+ELECTRON_RUN_AS_NODE=1 exec "$executable" --expose-internals "$resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js" "$@"
