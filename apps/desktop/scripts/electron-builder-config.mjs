@@ -275,7 +275,7 @@ export function createElectronBuilderConfig(
       category: 'Development',
       // The packaged window reports deepseek-ai-dsh-desktop, not productName, as its WM_CLASS.
       desktop: { entry: { StartupWMClass: 'deepseek-ai-dsh-desktop' } },
-      target: ['AppImage', 'deb', 'tar.gz'],
+      target: ['AppImage'],
     },
     nsis: {
       uninstallDisplayName: '${productName}',
